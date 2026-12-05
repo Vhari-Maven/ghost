@@ -1,6 +1,7 @@
 import type { Handle } from '@sveltejs/kit';
 import { initScheduler } from '$lib/scheduler';
 import { env } from '$env/dynamic/private';
+import { isCloudflareIp } from '$lib/server/origin';
 
 // Validate environment variables on startup
 function validateEnvironment() {
@@ -33,12 +34,14 @@ validateEnvironment();
 initScheduler();
 
 export const handle: Handle = async ({ event, resolve }) => {
-	// In production, only allow requests through Cloudflare (blocks direct fly.dev access)
+	// In production, only allow requests through Cloudflare (blocks direct fly.dev access).
+	// Fly-Client-IP is set by Fly's proxy to the address that really connected, so it can't be faked;
+	// it must be a Cloudflare edge address. See src/lib/server/origin.ts.
 	if (process.env.NODE_ENV === 'production') {
-		const cfConnectingIp = event.request.headers.get('cf-connecting-ip');
+		const flyClientIp = event.request.headers.get('fly-client-ip');
 
-		// If no Cloudflare header, reject the request
-		if (!cfConnectingIp) {
+		if (!isCloudflareIp(flyClientIp)) {
+			console.warn(`[access] blocked direct request from ${flyClientIp ?? 'unknown'} to ${event.url.pathname}`);
 			return new Response('Access denied', { status: 403 });
 		}
 	}
