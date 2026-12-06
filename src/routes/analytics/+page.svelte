@@ -178,7 +178,7 @@
           <option value="weight">Body Weight</option>
         </optgroup>
         {#if hasFitbitData}
-          <optgroup label="Fitbit">
+          <optgroup label="Pixel Watch">
             {#if data.heartRateZones.dataPoints.length > 0}
               <option value="heart-rate-zones">Heart Rate Zones</option>
             {/if}

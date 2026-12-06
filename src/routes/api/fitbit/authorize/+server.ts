@@ -1,31 +1,27 @@
-import { redirect } from '@sveltejs/kit';
+import { redirect, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { env } from '$env/dynamic/private';
+import { buildAuthUrl } from '$lib/services/google-health';
 
-const FITBIT_AUTH_URL = 'https://www.fitbit.com/oauth2/authorize';
+// Starts the Google OAuth flow for the Google Health API (replaced the Fitbit Web API on 2026-10-30).
+// The route keeps its /api/fitbit path, so the OAuth client's redirect URI is <origin>/api/fitbit/callback.
+export const GET: RequestHandler = async ({ url, cookies }) => {
+  if (!env.GOOGLE_HEALTH_CLIENT_ID || !env.GOOGLE_HEALTH_CLIENT_SECRET) {
+    throw error(500, 'GOOGLE_HEALTH_CLIENT_ID / GOOGLE_HEALTH_CLIENT_SECRET are not set');
+  }
 
-// Scopes we need for heart rate, sleep, and activity (calories)
-const SCOPES = ['heartrate', 'sleep', 'activity'].join(' ');
-
-export const GET: RequestHandler = async ({ url }) => {
   const redirectUri = `${url.origin}/api/fitbit/callback`;
+  const state = crypto.randomUUID();
 
-  // Debug logging
-  console.log('[Fitbit OAuth] Origin:', url.origin);
-  console.log('[Fitbit OAuth] Redirect URI:', redirectUri);
-  console.log('[Fitbit OAuth] Client ID:', env.FITBIT_CLIENT_ID ? `${env.FITBIT_CLIENT_ID.slice(0, 6)}...` : 'NOT SET');
-
-  const params = new URLSearchParams({
-    response_type: 'code',
-    client_id: env.FITBIT_CLIENT_ID || '',
-    redirect_uri: redirectUri,
-    scope: SCOPES,
-    expires_in: '31536000' // 1 year (maximum)
+  cookies.set('google_health_oauth_state', state, {
+    path: '/api/fitbit',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: url.protocol === 'https:',
+    maxAge: 600
   });
 
-  const authUrl = `${FITBIT_AUTH_URL}?${params.toString()}`;
+  console.log('[Google Health OAuth] Redirect URI:', redirectUri);
 
-  console.log('[Fitbit OAuth] Full auth URL:', authUrl);
-
-  throw redirect(302, authUrl);
+  throw redirect(302, buildAuthUrl(env.GOOGLE_HEALTH_CLIENT_ID, redirectUri, state));
 };

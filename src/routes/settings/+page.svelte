@@ -70,16 +70,16 @@
     </div>
   {/if}
 
-  <!-- Fitbit Integration -->
+  <!-- Pixel Watch (Google Health API) Integration -->
   <section class="p-6 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg">
     <div class="flex items-center gap-3 mb-6">
       <div class="w-8 h-8 rounded-lg bg-[#00B0B9]/20 flex items-center justify-center">
-        <!-- Fitbit-ish icon (heart with pulse) -->
+        <!-- Heart icon -->
         <svg class="w-5 h-5 text-[#00B0B9]" fill="currentColor" viewBox="0 0 24 24">
           <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
         </svg>
       </div>
-      <h2 class="text-lg font-semibold text-[var(--color-text)]">Fitbit Integration</h2>
+      <h2 class="text-lg font-semibold text-[var(--color-text)]">Pixel Watch (Google Health)</h2>
     </div>
 
     {#if data.fitbit.connected}
@@ -101,7 +101,7 @@
             <span class="ml-2 text-[var(--color-text)]">{formatLastSync(data.fitbit.lastSync)}</span>
           </div>
           <div>
-            <span class="text-[var(--color-text-muted)]">Token expires:</span>
+            <span class="text-[var(--color-text-muted)]">Access token expires:</span>
             <span class="ml-2 text-[var(--color-text)]">{formatDate(data.fitbit.expiresAt)}</span>
           </div>
         </div>
@@ -191,15 +191,21 @@
       <!-- Disconnected State -->
       <div class="space-y-4">
         <p class="text-[var(--color-text-muted)]">
-          Connect your Fitbit account to sync heart rate, sleep, and activity data from your Pixel Watch.
+          Connect your Google account to sync heart rate, sleep, and activity data from your Pixel Watch
+          through the Google Health API.
         </p>
+        {#if !data.fitbit.configured}
+          <p class="text-sm text-amber-400">
+            Not configured: set <code>GOOGLE_HEALTH_CLIENT_ID</code> and <code>GOOGLE_HEALTH_CLIENT_SECRET</code> on the server first.
+          </p>
+        {/if}
 
         <div class="text-sm text-[var(--color-text-muted)]">
           <p class="font-medium text-[var(--color-text)] mb-2">Data we'll sync:</p>
           <ul class="list-disc list-inside space-y-1">
             <li>Heart rate zones (time in each zone)</li>
             <li>Sleep duration and stages (deep, light, REM)</li>
-            <li>Calories burned</li>
+            <li>Calories burned and steps</li>
           </ul>
         </div>
 
@@ -211,7 +217,7 @@
           <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
           </svg>
-          Connect Fitbit
+          Connect with Google
         </a>
       </div>
     {/if}
@@ -221,7 +227,7 @@
   <section class="p-6 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg">
     <h2 class="text-lg font-semibold text-[var(--color-text)] mb-4">Automatic Sync</h2>
     <p class="text-[var(--color-text-muted)]">
-      When connected, Fitbit data syncs automatically every day at <span class="text-[var(--color-text)] font-medium">12:00 PM Eastern</span>.
+      When connected, Pixel Watch data syncs automatically every day at <span class="text-[var(--color-text)] font-medium">12:00 PM Eastern</span>.
     </p>
   </section>
 

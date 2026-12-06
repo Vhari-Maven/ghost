@@ -7,25 +7,29 @@ import { isCloudflareIp } from '$lib/server/origin';
 function validateEnvironment() {
 	const warnings: string[] = [];
 
-	// Fitbit integration is optional, but if any Fitbit env vars are set, all must be set
-	const hasFitbitClientId = !!env.FITBIT_CLIENT_ID;
-	const hasFitbitClientSecret = !!env.FITBIT_CLIENT_SECRET;
+	// Pixel Watch sync (Google Health API) is optional, but if either credential is set, both must be
+	const hasClientId = !!env.GOOGLE_HEALTH_CLIENT_ID;
+	const hasClientSecret = !!env.GOOGLE_HEALTH_CLIENT_SECRET;
 
-	if (hasFitbitClientId || hasFitbitClientSecret) {
-		if (!hasFitbitClientId) {
-			warnings.push('FITBIT_CLIENT_SECRET is set but FITBIT_CLIENT_ID is missing');
-		}
-		if (!hasFitbitClientSecret) {
-			warnings.push('FITBIT_CLIENT_ID is set but FITBIT_CLIENT_SECRET is missing');
-		}
+	if (hasClientId !== hasClientSecret) {
+		warnings.push(
+			hasClientId
+				? 'GOOGLE_HEALTH_CLIENT_ID is set but GOOGLE_HEALTH_CLIENT_SECRET is missing'
+				: 'GOOGLE_HEALTH_CLIENT_SECRET is set but GOOGLE_HEALTH_CLIENT_ID is missing'
+		);
+	}
+	if (env.FITBIT_CLIENT_ID || env.FITBIT_CLIENT_SECRET) {
+		warnings.push('FITBIT_CLIENT_ID/FITBIT_CLIENT_SECRET are no longer used (Fitbit Web API shut down); unset them');
 	}
 
 	if (warnings.length > 0) {
 		console.warn('[Environment] Configuration warnings:');
 		warnings.forEach(w => console.warn(`  - ${w}`));
-		console.warn('[Environment] Fitbit integration will be disabled');
-	} else if (hasFitbitClientId && hasFitbitClientSecret) {
-		console.log('[Environment] Fitbit integration enabled');
+	}
+	if (hasClientId && hasClientSecret) {
+		console.log('[Environment] Google Health (Pixel Watch) integration enabled');
+	} else {
+		console.warn('[Environment] Google Health (Pixel Watch) integration disabled');
 	}
 }
 

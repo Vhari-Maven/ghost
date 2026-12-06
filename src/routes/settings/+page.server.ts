@@ -6,7 +6,8 @@ import {
   deleteFitbitToken,
   syncFitbitToday,
   syncFitbitDateRange,
-  getLastSyncTime
+  getLastSyncTime,
+  isGoogleHealthConfigured
 } from '$lib/services/fitbit';
 import { getFitnessGoals, setTargetWeight } from '$lib/services/fitness-goals';
 import { getLocalDateString } from '$lib/utils/date';
@@ -24,13 +25,14 @@ export const load: PageServerLoad = async ({ url }) => {
   return {
     fitbit: {
       connected,
+      configured: isGoogleHealthConfigured(),
       userId: tokenData?.userId || null,
       lastSync,
       expiresAt: tokenData?.expiresAt || null
     },
     fitnessGoals,
     message: {
-      success: success === 'fitbit_connected' ? 'Fitbit connected successfully!' : null,
+      success: success === 'fitbit_connected' ? 'Pixel Watch (Google Health) connected successfully!' : null,
       error: error || null
     }
   };
@@ -39,13 +41,13 @@ export const load: PageServerLoad = async ({ url }) => {
 export const actions: Actions = {
   disconnect: async () => {
     await deleteFitbitToken();
-    return { success: true, message: 'Fitbit disconnected' };
+    return { success: true, message: 'Google Health disconnected' };
   },
 
   syncNow: async () => {
     const connected = await isFitbitConnected();
     if (!connected) {
-      return fail(400, { error: 'Fitbit not connected' });
+      return fail(400, { error: 'Google Health not connected' });
     }
 
     const result = await syncFitbitToday();
@@ -60,7 +62,7 @@ export const actions: Actions = {
   backfill: async ({ request }) => {
     const connected = await isFitbitConnected();
     if (!connected) {
-      return fail(400, { error: 'Fitbit not connected' });
+      return fail(400, { error: 'Google Health not connected' });
     }
 
     const formData = await request.formData();

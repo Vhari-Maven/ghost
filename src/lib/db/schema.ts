@@ -212,7 +212,7 @@ export type NewMedia = typeof media.$inferInsert;
 
 export const oauthTokens = sqliteTable('oauth_tokens', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  provider: text('provider').notNull(), // 'fitbit'
+  provider: text('provider').notNull(), // 'google_health' (legacy: 'fitbit')
   accessToken: text('access_token').notNull(),
   refreshToken: text('refresh_token').notNull(),
   expiresAt: integer('expires_at').notNull(), // Unix timestamp in milliseconds
@@ -235,10 +235,13 @@ export const fitbitDailyData = sqliteTable('fitbit_daily_data', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   date: text('date').notNull().unique(),
   // Heart rate zones (minutes in each)
+  // Legacy Fitbit Web API only (time below fat burn); null from Google Health syncs
   zoneOutOfRange: integer('zone_out_of_range'),
-  zoneFatBurn: integer('zone_fat_burn'),
-  zoneCardio: integer('zone_cardio'),
-  zonePeak: integer('zone_peak'),
+  // Google Health "LIGHT" zone (below moderate); null for legacy Fitbit rows
+  zoneLight: integer('zone_light'),
+  zoneFatBurn: integer('zone_fat_burn'), // Google Health MODERATE
+  zoneCardio: integer('zone_cardio'), // Google Health VIGOROUS
+  zonePeak: integer('zone_peak'), // Google Health PEAK
   restingHeartRate: integer('resting_heart_rate'),
   // Sleep
   sleepDuration: integer('sleep_duration'), // total minutes

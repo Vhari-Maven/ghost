@@ -686,7 +686,8 @@ function calculateWeightTrend(
 
 export interface HeartRateZonesPoint {
   date: string;
-  outOfRange: number;
+  outOfRange: number; // legacy Fitbit Web API rows only
+  light: number; // Google Health rows only
   fatBurn: number;
   cardio: number;
   peak: number;
@@ -702,6 +703,7 @@ export interface HeartRateZonesSeries {
   percentChange: number | null;
   periodAverage: {
     outOfRange: number;
+    light: number;
     fatBurn: number;
     cardio: number;
     peak: number;
@@ -717,6 +719,7 @@ export async function getHeartRateZonesProgress(
     .select({
       date: fitbitDailyData.date,
       outOfRange: fitbitDailyData.zoneOutOfRange,
+      light: fitbitDailyData.zoneLight,
       fatBurn: fitbitDailyData.zoneFatBurn,
       cardio: fitbitDailyData.zoneCardio,
       peak: fitbitDailyData.zonePeak,
@@ -727,14 +730,15 @@ export async function getHeartRateZonesProgress(
     .orderBy(fitbitDailyData.date);
 
   const dataPoints: HeartRateZonesPoint[] = entries
-    .filter(e => e.outOfRange != null || e.fatBurn != null || e.cardio != null || e.peak != null)
+    .filter(e => e.outOfRange != null || e.light != null || e.fatBurn != null || e.cardio != null || e.peak != null)
     .map(e => ({
       date: e.date,
       outOfRange: e.outOfRange || 0,
+      light: e.light || 0,
       fatBurn: e.fatBurn || 0,
       cardio: e.cardio || 0,
       peak: e.peak || 0,
-      total: (e.outOfRange || 0) + (e.fatBurn || 0) + (e.cardio || 0) + (e.peak || 0),
+      total: (e.outOfRange || 0) + (e.light || 0) + (e.fatBurn || 0) + (e.cardio || 0) + (e.peak || 0),
       restingHeartRate: e.restingHeartRate
     }));
 
@@ -745,6 +749,9 @@ export async function getHeartRateZonesProgress(
   // Calculate period averages
   const avgOutOfRange = dataPoints.length > 0
     ? Math.round(dataPoints.reduce((sum, p) => sum + p.outOfRange, 0) / dataPoints.length)
+    : 0;
+  const avgLight = dataPoints.length > 0
+    ? Math.round(dataPoints.reduce((sum, p) => sum + p.light, 0) / dataPoints.length)
     : 0;
   const avgFatBurn = dataPoints.length > 0
     ? Math.round(dataPoints.reduce((sum, p) => sum + p.fatBurn, 0) / dataPoints.length)
@@ -764,6 +771,7 @@ export async function getHeartRateZonesProgress(
     percentChange,
     periodAverage: {
       outOfRange: avgOutOfRange,
+      light: avgLight,
       fatBurn: avgFatBurn,
       cardio: avgCardio,
       peak: avgPeak

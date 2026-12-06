@@ -141,19 +141,32 @@ Live view, pan/tilt and last-24h photos from the two Tapo C211 cameras at home:
 Dashboard for tracking progress across exercise and morning tracker metrics:
 - **Exercise progress**: Track weight, reps, volume for all exercises over time
 - **Morning metrics**: Walking distance, body weight trends
-- **Fitbit integration**: Heart rate zones, sleep data, calories burned from Pixel Watch
+- **Pixel Watch integration** (Google Health API): Heart rate zones, sleep data, calories burned, steps
 - **Workout consistency**: Calendar view showing workout streaks
 - **Flexible time periods**: View data for 7, 14, 30, or 90 days
 - **Charts**: Interactive Chart.js visualizations with trend analysis
-- **Architecture**: Analytics service in `src/lib/services/analytics.ts`, Fitbit service in `src/lib/services/fitbit.ts`
+- **Architecture**: Analytics service in `src/lib/services/analytics.ts`, Pixel Watch sync in `src/lib/services/fitbit.ts` (+ pure helpers in `google-health.ts`)
 
-#### Fitbit Integration
-The analytics dashboard can sync health data from a Pixel Watch via Fitbit's API:
+#### Pixel Watch / Fitbit Integration (Google Health API)
+The legacy Fitbit Web API and its OAuth endpoints were **shut down on 2026-10-30** (token refresh returns
+HTTP 410). Data now comes from the **Google Health API** (`https://health.googleapis.com/v4`, docs at
+https://developers.google.com/health, exact schemas in the discovery doc
+`https://health.googleapis.com/$discovery/rest?version=v4`). File, route and function names still say
+"fitbit" (`/api/fitbit/*`, `fitbit_daily_data`, `syncFitbitDate`…) so the rest of the app didn't move.
 
 **Setup requirements:**
-- `FITBIT_CLIENT_ID` and `FITBIT_CLIENT_SECRET` environment variables must be set
-- OAuth 2.0 flow handles authorization (see `/api/fitbit/authorize` and `/api/fitbit/callback`)
-- Tokens stored in `oauth_tokens` table with automatic refresh logic
+- Google Cloud project with the **Google Health API** (`health.googleapis.com`) enabled, an OAuth consent
+  screen (External; the user is a test user while it's in Testing) and a **Web application** OAuth client
+  with redirect URI `https://ghostdash.dev/api/fitbit/callback` (and `http://localhost:5173/api/fitbit/callback` for dev)
+- Env vars / Fly secrets: `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET` (`FITBIT_CLIENT_*` are dead; startup warns if still set)
+- Scopes: `googlehealth.activity_and_fitness.readonly`, `googlehealth.health_metrics_and_measurements.readonly`,
+  `googlehealth.sleep.readonly` (all under `https://www.googleapis.com/auth/`)
+- OAuth flow: `/api/fitbit/authorize` → Google (`access_type=offline`, `prompt=consent`, `state` cookie) →
+  `/api/fitbit/callback`; tokens in `oauth_tokens` with `provider = 'google_health'` (old `'fitbit'` rows are
+  deleted on connect). Access tokens last 1 h and refresh automatically.
+- **Refresh tokens expire after 7 days while the consent screen's publishing status is "Testing"**. Switch the consent
+  screen to "In production" (an unverified app is capped at 100 users and shows an "unverified app" warning,
+  which is fine here) or the daily sync stops a week after each connect. `invalid_grant` in the logs = reconnect in Settings.
 
 **Automatic sync:**
 - Daily sync runs at **12:00 PM Eastern Time** via `node-cron` scheduler
@@ -161,10 +174,16 @@ The analytics dashboard can sync health data from a Pixel Watch via Fitbit's API
 - **Important**: Timezone is hardcoded to `America/New_York` in the cron schedule
 - Manual sync and backfill options available in Settings page
 
-**Data synced:**
-- Heart rate zones (minutes in each zone: out of range, fat burn, cardio, peak)
-- Sleep duration and stages (deep, light, REM, awake)
-- Calories burned
+**Data synced (per local civil date, 6 API calls per day):**
+- Heart rate zones: `time-in-heart-rate-zone` `dailyRollUp`. Google's zones are LIGHT / MODERATE / VIGOROUS / PEAK;
+  MODERATE→`zone_fat_burn`, VIGOROUS→`zone_cardio`, PEAK→`zone_peak`, LIGHT→`zone_light`. Google has no
+  "out of range" total, so `zone_out_of_range` is only set on pre-2026-10-30 Fitbit rows (the chart hides
+  whichever of Out of Range / Light has no data)
+- Resting heart rate: `daily-resting-heart-rate` list filtered on `daily_resting_heart_rate.date`
+- Sleep: `sleep/dataPoints:reconcile` filtered on `civil_end_time` (sleep counts for the day it ends), main
+  sleep's `summary`; efficiency = minutesAsleep / minutesInSleepPeriod
+- Calories and steps: `total-calories` (`kcalSum`) and `steps` (`countSum`) `dailyRollUp`
+- Limits: 300 requests/user/minute; `total-calories` and zone rollups allow at most 14 days per request
 
 ## Testing
 

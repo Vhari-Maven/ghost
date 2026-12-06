@@ -11,9 +11,11 @@
   let canvas: HTMLCanvasElement;
   let chart: Chart | null = null;
 
-  // Zone colors matching Fitbit's color scheme
+  // Zone colors (Fitbit/Google Health style). "Out of Range" only exists in legacy Fitbit Web API rows;
+  // Google Health syncs report a "Light" zone instead, and Moderate/Vigorous/Peak map to Fat Burn/Cardio/Peak.
   const ZONE_COLORS = {
     outOfRange: { bg: 'rgba(156, 163, 175, 0.8)', border: 'rgb(156, 163, 175)' }, // gray
+    light: { bg: 'rgba(56, 189, 248, 0.8)', border: 'rgb(56, 189, 248)' }, // sky blue
     fatBurn: { bg: 'rgba(250, 204, 21, 0.8)', border: 'rgb(250, 204, 21)' }, // yellow
     cardio: { bg: 'rgba(249, 115, 22, 0.8)', border: 'rgb(249, 115, 22)' }, // orange
     peak: { bg: 'rgba(239, 68, 68, 0.8)', border: 'rgb(239, 68, 68)' } // red
@@ -42,13 +44,20 @@
       data: {
         labels,
         datasets: [
-          {
+          ...(data.dataPoints.some(p => p.outOfRange > 0) ? [{
             label: 'Out of Range',
             data: data.dataPoints.map(p => p.outOfRange),
             backgroundColor: ZONE_COLORS.outOfRange.bg,
             borderColor: ZONE_COLORS.outOfRange.border,
             borderWidth: 1
-          },
+          }] : []),
+          ...(data.dataPoints.some(p => p.light > 0) ? [{
+            label: 'Light',
+            data: data.dataPoints.map(p => p.light),
+            backgroundColor: ZONE_COLORS.light.bg,
+            borderColor: ZONE_COLORS.light.border,
+            borderWidth: 1
+          }] : []),
           {
             label: 'Fat Burn',
             data: data.dataPoints.map(p => p.fatBurn),

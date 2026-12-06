@@ -1,0 +1,1 @@
+ALTER TABLE `fitbit_daily_data` ADD `zone_light` integer;
